@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sistema de Apoyo Diagnóstico IAM</title>
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f1117;
+      color: #e0e0e0;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #1a1f2e, #0d1b2a);
+      border-bottom: 2px solid #1e90ff33;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header .logo {
+      width: 44px; height: 44px;
+      background: #1e90ff22;
+      border: 2px solid #1e90ff;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    header h1 { font-size: 1.2rem; font-weight: 600; color: #fff; }
+    header p  { font-size: 0.78rem; color: #7a8599; margin-top: 2px; }
+    .badge {
+      margin-left: auto;
+      background: #1e90ff18;
+      border: 1px solid #1e90ff44;
+      color: #1e90ff;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+    }
+
+    /* ── Layout ── */
+    .contenedor {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 24px;
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 24px;
+    }
+
+    /* ── Panel izquierdo ── */
+    .panel {
+      background: #161b27;
+      border: 1px solid #1e2a3a;
+      border-radius: 14px;
+      padding: 24px;
+    }
+    .panel h2 {
+      font-size: 0.95rem;
+      color: #7a8599;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 20px;
+    }
+
+    /* Zona de carga */
+    .zona-carga {
+      border: 2px dashed #1e3a5f;
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s;
+      background: #0d1520;
+    }
+    .zona-carga:hover, .zona-carga.activa {
+      border-color: #1e90ff;
+      background: #0d1b2e;
+    }
+    .zona-carga .icono { font-size: 2.4rem; margin-bottom: 10px; }
+    .zona-carga p { font-size: 0.85rem; color: #7a8599; }
+    .zona-carga span { color: #1e90ff; font-weight: 600; }
+    #inputArchivo { display: none; }
+
+    /* Archivo seleccionado */
+    #infoArchivo {
+      display: none;
+      margin-top: 14px;
+      background: #0d1520;
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      color: #a0b0c0;
+    }
+
+    /* Botón analizar */
+    #btnAnalizar {
+      width: 100%;
+      margin-top: 16px;
+      padding: 13px;
+      background: linear-gradient(135deg, #1e90ff, #0066cc);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      display: none;
+    }
+    #btnAnalizar:hover   { opacity: 0.88; }
+    #btnAnalizar:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Resultado diagnóstico */
+    #resultado {
+      display: none;
+      margin-top: 20px;
+      border-radius: 12px;
+      padding: 18px;
+      text-align: center;
+    }
+    #resultado.alto   { background:#2d0f0f; border:1px solid #cc2200; }
+    #resultado.medio  { background:#2d1f00; border:1px solid #cc7700; }
+    #resultado.bajo   { background:#0f2d1a; border:1px solid #00aa44; }
+
+    #resultado .diagnostico {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    #resultado.alto  .diagnostico { color: #ff4444; }
+    #resultado.medio .diagnostico { color: #ffaa00; }
+    #resultado.bajo  .diagnostico { color: #00cc55; }
+
+    #resultado .probabilidad {
+      font-size: 2.2rem;
+      font-weight: 800;
+      margin: 8px 0;
+    }
+    #resultado .subtexto { font-size: 0.78rem; color: #7a8599; }
+
+    /* Métricas */
+    .metricas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .metrica {
+      background: #0d1520;
+      border: 1px solid #1e2a3a;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .metrica .valor { font-size: 1.1rem; font-weight: 700; color: #1e90ff; }
+    .metrica .label { font-size: 0.72rem; color: #7a8599; margin-top: 2px; }
+
+    /* Advertencia clínica */
+    .advertencia {
+      margin-top: 18px;
+      background: #1a1500;
+      border: 1px solid #44330022;
+      border-left: 3px solid #ffaa00;
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.75rem;
+      color: #aa8800;
+      line-height: 1.5;
+    }
+
+    /* ── Panel derecho ── */
+    .panel-derecho { display: flex; flex-direction: column; gap: 20px; }
+
+    .grafica-contenedor {
+      background: #161b27;
+      border: 1px solid #1e2a3a;
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .grafica-contenedor h3 {
+      font-size: 0.85rem;
+      color: #7a8599;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 14px;
+    }
+
+    /* Selector de derivación */
+    .selector-deriv {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .selector-deriv button {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #1e2a3a;
+      background: #0d1520;
+      color: #7a8599;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .selector-deriv button:hover  { border-color: #1e90ff; color: #1e90ff; }
+    .selector-deriv button.activo { background: #1e90ff22; border-color: #1e90ff; color: #1e90ff; }
+
+    /* Loading */
+    #loading {
+      display: none;
+      text-align: center;
+      padding: 40px;
+      color: #7a8599;
+    }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid #1e2a3a;
+      border-top-color: #1e90ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Estado vacío */
+    #estadoVacio {
+      text-align: center;
+      padding: 60px 20px;
+      color: #3a4a5a;
+    }
+    #estadoVacio .icono { font-size: 3rem; margin-bottom: 12px; }
+    #estadoVacio p { font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🫀</div>
+  <div>
+    <h1>Sistema de Apoyo Diagnóstico — IAM</h1>
+    <p>Instituto Tecnológico de Tijuana · ResNet 1D + Grad-CAM</p>
+  </div>
+  <div class="badge">v1.0.0</div>
+</header>
+
+<div class="contenedor">
+
+  <!-- ── Panel izquierdo ── -->
+  <div class="panel">
+    <h2>Cargar ECG</h2>
+
+    <div class="zona-carga" id="zonaCarga">
+      <div class="icono">📂</div>
+      <p>Arrastra tu archivo ECG aquí<br>o <span>haz clic para seleccionar</span></p>
+      <p style="margin-top:8px;font-size:0.72rem;">Formatos: .npy · .hea</p>
+    </div>
+    <input type="file" id="inputArchivo" accept=".npy,.hea,.dat"/>
+
+    <div id="infoArchivo"></div>
+
+    <button id="btnAnalizar">🔍 Analizar ECG</button>
+
+    <div id="resultado">
+      <div class="diagnostico" id="textoDiagnostico"></div>
+      <div class="probabilidad" id="textoProbabilidad"></div>
+      <div class="subtexto">Probabilidad de Infarto Agudo al Miocardio</div>
+      <div class="metricas">
+        <div class="metrica">
+          <div class="valor" id="metricaModelo">ResNet 1D</div>
+          <div class="label">Modelo</div>
+        </div>
+        <div class="metrica">
+          <div class="valor" id="metricaDispositivo">—</div>
+          <div class="label">Dispositivo</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="advertencia">
+      ⚠️ Este sistema es una herramienta de <strong>apoyo diagnóstico</strong>.
+      No reemplaza el juicio clínico de un médico especialista.
+      Consulte siempre a un cardiólogo ante cualquier hallazgo.
+    </div>
+  </div>
+
+  <!-- ── Panel derecho ── -->
+  <div class="panel-derecho">
+
+    <!-- Estado vacío / Loading -->
+    <div class="grafica-contenedor">
+      <div id="estadoVacio">
+        <div class="icono">📈</div>
+        <p>Carga un archivo ECG para visualizar<br>la señal y el análisis Grad-CAM</p>
+      </div>
+      <div id="loading">
+        <div class="spinner"></div>
+        <p>Analizando ECG con ResNet 1D...</p>
+      </div>
+
+      <!-- Gráfica ECG -->
+      <div id="contenidoGraficas" style="display:none">
+        <h3>Señal ECG — Seleccionar derivación</h3>
+        <div class="selector-deriv" id="selectorDeriv"></div>
+        <div id="graficaECG" style="height:220px"></div>
+      </div>
+    </div>
+
+    <!-- Grad-CAM -->
+    <div class="grafica-contenedor" id="contenedorGradcam" style="display:none">
+      <h3>Mapa de activación Grad-CAM</h3>
+      <div id="graficaGradcam" style="height:200px"></div>
+      <p style="font-size:0.75rem;color:#4a5a6a;margin-top:10px;">
+        🔴 Rojo = región de alta influencia en el diagnóstico &nbsp;|&nbsp;
+        🟢 Verde = región de baja influencia
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const DERIVACIONES = ["I","II","III","AVR","AVL","AVF","V1","V2","V3","V4","V5","V6"];
+  const API_URL = "http://localhost:8000";
+
+  let señalGlobal  = null;
+  let gradcamGlobal = null;
+  let derivActual   = 1;  // Derivación II por defecto
+
+  // ── Zona de carga ────────────────────────────────────────────────
+  const zona       = document.getElementById("zonaCarga");
+  const input      = document.getElementById("inputArchivo");
+  const infoArch   = document.getElementById("infoArchivo");
+  const btnAnalizar = document.getElementById("btnAnalizar");
+
+  zona.addEventListener("click", () => input.click());
+
+  zona.addEventListener("dragover", e => {
+    e.preventDefault();
+    zona.classList.add("activa");
+  });
+  zona.addEventListener("dragleave", () => zona.classList.remove("activa"));
+  zona.addEventListener("drop", e => {
+    e.preventDefault();
+    zona.classList.remove("activa");
+    if (e.dataTransfer.files[0]) seleccionarArchivo(e.dataTransfer.files[0]);
+  });
+
+  input.addEventListener("change", () => {
+    if (input.files[0]) seleccionarArchivo(input.files[0]);
+  });
+
+  function seleccionarArchivo(archivo) {
+    infoArch.style.display = "block";
+    infoArch.innerHTML = `📄 <strong>${archivo.name}</strong> — ${(archivo.size/1024).toFixed(1)} KB`;
+    btnAnalizar.style.display = "block";
+    btnAnalizar.dataset.archivo = archivo.name;
+    btnAnalizar._archivo = archivo;
+  }
+
+  // ── Analizar ECG ─────────────────────────────────────────────────
+  btnAnalizar.addEventListener("click", async () => {
+    const archivo = btnAnalizar._archivo;
+    if (!archivo) return;
+
+    // Mostrar loading
+    btnAnalizar.disabled = true;
+    document.getElementById("estadoVacio").style.display  = "none";
+    document.getElementById("loading").style.display      = "flex";
+    document.getElementById("loading").style.display      = "block";
+    document.getElementById("resultado").style.display    = "none";
+    document.getElementById("contenidoGraficas").style.display = "none";
+    document.getElementById("contenedorGradcam").style.display = "none";
+
+    try {
+      const formData = new FormData();
+      formData.append("archivo", archivo);
+
+      const resp = await fetch(`${API_URL}/analizar`, {
+        method: "POST",
+        body: formData
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json();
+        throw new Error(err.detail || "Error en el servidor");
+      }
+
+      const datos = await resp.json();
+      señalGlobal   = datos.señal;
+      gradcamGlobal = datos.gradcam;
+
+      mostrarResultado(datos);
+      construirSelectorDeriv();
+      graficarECG(derivActual);
+      graficarGradcam();
+
+    } catch (err) {
+      alert("Error al analizar el ECG:\n" + err.message);
+      document.getElementById("estadoVacio").style.display = "block";
+    } finally {
+      document.getElementById("loading").style.display = "none";
+      btnAnalizar.disabled = false;
+    }
+  });
+
+  // ── Mostrar resultado diagnóstico ────────────────────────────────
+  function mostrarResultado(datos) {
+    const div = document.getElementById("resultado");
+    div.className = datos.nivel_riesgo;
+    div.style.display = "block";
+
+    document.getElementById("textoDiagnostico").textContent = datos.diagnostico;
+    document.getElementById("textoProbabilidad").textContent = datos.probabilidad + "%";
+    document.getElementById("metricaDispositivo").textContent =
+      datos.probabilidad > 50 ? "⚠️ Alto" : "✅ Bajo";
+  }
+
+  // ── Selector de derivaciones ─────────────────────────────────────
+  function construirSelectorDeriv() {
+    const cont = document.getElementById("selectorDeriv");
+    cont.innerHTML = "";
+    DERIVACIONES.forEach((nombre, idx) => {
+      const btn = document.createElement("button");
+      btn.textContent = nombre;
+      if (idx === derivActual) btn.classList.add("activo");
+      btn.addEventListener("click", () => {
+        derivActual = idx;
+        document.querySelectorAll(".selector-deriv button")
+          .forEach(b => b.classList.remove("activo"));
+        btn.classList.add("activo");
+        graficarECG(idx);
+      });
+      cont.appendChild(btn);
+    });
+    document.getElementById("contenidoGraficas").style.display = "block";
+  }
+
+  // ── Graficar ECG con Plotly ──────────────────────────────────────
+  function graficarECG(idx) {
+    const señal = señalGlobal[idx];
+    const t     = Array.from({length: 5000}, (_, i) => i / 500);
+
+    Plotly.newPlot("graficaECG", [{
+      x: t, y: señal,
+      type: "scatter", mode: "lines",
+      line: { color: "#1e90ff", width: 1 },
+      name: DERIVACIONES[idx]
+    }], {
+      paper_bgcolor: "transparent",
+      plot_bgcolor:  "transparent",
+      font:  { color: "#7a8599", size: 11 },
+      xaxis: {
+        title: "Tiempo (s)", gridcolor: "#1e2a3a",
+        zerolinecolor: "#1e2a3a"
+      },
+      yaxis: {
+        title: "Amplitud", gridcolor: "#1e2a3a",
+        zerolinecolor: "#1e2a3a"
+      },
+      margin: { t: 10, b: 40, l: 50, r: 20 }
+    }, { responsive: true, displayModeBar: false });
+  }
+
+  // ── Graficar Grad-CAM ────────────────────────────────────────────
+  function graficarGradcam() {
+    const mapa = gradcamGlobal;
+    const t    = Array.from({length: 5000}, (_, i) => i / 500);
+
+    // Colorear por intensidad
+    const colores = mapa.map(v => {
+      const r = Math.round(255 * v);
+      const g = Math.round(255 * (1 - v));
+      return `rgb(${r},${g},50)`;
+    });
+
+    Plotly.newPlot("graficaGradcam", [{
+      x: t, y: mapa,
+      type: "scatter", mode: "lines",
+      line: { color: "#ff4444", width: 1.5 },
+      fill: "tozeroy",
+      fillcolor: "rgba(255,68,68,0.2)",
+      name: "Grad-CAM"
+    }], {
+      paper_bgcolor: "transparent",
+      plot_bgcolor:  "transparent",
+      font:  { color: "#7a8599", size: 11 },
+      xaxis: {
+        title: "Tiempo (s)", gridcolor: "#1e2a3a",
+        zerolinecolor: "#1e2a3a"
+      },
+      yaxis: {
+        title: "Importancia", gridcolor: "#1e2a3a",
+        zerolinecolor: "#1e2a3a", range: [0, 1]
+      },
+      margin: { t: 10, b: 40, l: 50, r: 20 }
+    }, { responsive: true, displayModeBar: false });
+
+    document.getElementById("contenedorGradcam").style.display = "block";
+  }
+</script>
+</body>
+</html>
