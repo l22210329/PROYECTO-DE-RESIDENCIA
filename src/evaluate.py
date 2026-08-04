@@ -3,8 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from sklearn.metrics import (
     roc_auc_score, confusion_matrix, classification_report,
-    roc_curve, precision_recall_curve, f1_score,
-    sensitivity_score, recall_score
+    roc_curve, precision_recall_curve, f1_score
 )
 import os, sys
 sys.path.insert(0, os.path.dirname(__file__))

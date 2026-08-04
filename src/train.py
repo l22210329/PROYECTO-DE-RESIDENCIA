@@ -11,7 +11,7 @@ from model import ResNet1D
 
 # ─── Configuración ──────────────────────────────────────────────────
 DEVICE      = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-EPOCHS      = 5
+EPOCHS      = 50
 BATCH_SIZE  = 32
 LR          = 1e-3
 RUTA_MODELO = "models/mejor_modelo.pt"
